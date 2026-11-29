@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import UserDict
 from datetime import datetime
 
+from exceptions import NotFoundError
 
 class Note:
     """One note: title, text, tags, creation time."""
@@ -17,25 +18,30 @@ class Note:
         self.text: str = text
         self.tags: list[str] = list(tags or [])
         self.created_at: datetime = datetime.now()
-        # TODO(owner #4): validate title/text/tags (non-empty, tag format)
+        if title is None or text is None:
+            raise ValueError("Expected a value but got none")
 
     def add_tag(self, tag: str) -> None:
         """Add a tag (no duplicates, normalised to lower case)."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        if tag.lower() not in self.tags:
+            self.tags.append(tag.lower())
+
 
     def remove_tag(self, tag: str) -> None:
         """Remove a tag; raise ``NotFoundError`` if missing."""
-        # TODO(owner #4)
-        raise NotImplementedError
-
+        if tag is None or tag not in self.tags:
+            raise NotFoundError("Tag not found")
+        else:
+            self.tags.remove(tag)
+        
     def edit(self, title: str | None = None, text: str | None = None) -> None:
         """Change title and/or text."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        if title is not None:
+            self.title = title
+        if text is not None:
+            self.text = text
 
     def __str__(self) -> str:
-        # TODO(owner #4): readable representation
         return f"{self.title}: {self.text}"
 
 
@@ -44,47 +50,59 @@ class NoteBook(UserDict):
 
     def add_note(self, note: Note) -> int:
         """Store a note and return its new id."""
-        # TODO(owner #4)
-        raise NotImplementedError
-
+        note_id = max(self.data, default=0)
+        note_id += 1
+        self.data[note_id] = note
+        return note_id
+    
     def get_note(self, note_id: int) -> Note:
         """Lookup by id; raise ``NotFoundError`` if missing."""
-        # TODO(owner #4)
-        raise NotImplementedError
-
+        try:
+            return self.data[note_id]
+        except KeyError:
+            raise NotFoundError("Such note doesn't exist")
+        
     def search_text(self, query: str) -> list[tuple[int, Note]]:
         """Case-insensitive search in title and text."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        results = []
+
+        for note_id, note in self.data.items():
+            if query.lower() in note.title.lower() or query.lower() in note.text.lower():
+                results.append((note_id, note))
+
+        return results
 
     def edit_note(
-        self, note_id: int, title: str | None = None, text: str | None = None
-    ) -> None:
-        """Edit a note by id."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        self, note_id: int, title: str | None = None, text: str | None = None) -> None:
+        """Edit a note by id."""   
+        note = self.get_note(note_id)
+        note.edit(title=title, text=text)
 
     def delete_note(self, note_id: int) -> None:
         """Delete a note by id."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        self.get_note(note_id)
+        self.data.pop(note_id)
 
     def add_tag(self, note_id: int, tag: str) -> None:
         """Add a tag to a note."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        note = self.get_note(note_id)
+        note.add_tag(tag)
 
     def remove_tag(self, note_id: int, tag: str) -> None:
         """Remove a tag from a note."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        note = self.get_note(note_id)
+        note.remove_tag(tag)
 
     def search_by_tag(self, tag: str) -> list[tuple[int, Note]]:
         """Notes that have ``tag``."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        results = []
+        
+        for note_id, note in self.data.items():
+            if tag.lower() in note.tags:
+                results.append((note_id, note))
+
+        return results
 
     def sorted_by_tag(self) -> list[tuple[int, Note]]:
         """All notes sorted by their tags."""
-        # TODO(owner #4)
-        raise NotImplementedError
+        return sorted(self.data.items(), key = lambda item: item[1].tags)
