@@ -35,16 +35,56 @@ python -m personal_assistant     # або: assistant
 Меню з командами показується один раз при старті. Далі працює цикл
 команд до `exit`/`close`. Помилки вводу не завершують програму.
 
-| Команда | Опис | Статус |
-|---------|------|--------|
-| `hello` | привітання | готово |
-| `help` | список команд | готово |
-| `exit`, `close` | зберегти і вийти | готово |
-| contact commands (add, edit, delete, find, birthdays) | контакти | planned (#3) |
-| note commands (add, find, edit, delete, tags) | нотатки | planned (#4) |
-| interactive prompts, tables, command suggestions | CLI | planned (#5) |
+Значення з пробілами беріть у подвійні лапки: `add "Ann Lee" 0501234567`.
+Адреса в `set-address` лапок не потребує. Дані зберігаються на диск після
+кожної команди, що щось змінює, і ще раз при виході. Без аргументів
+команда показує підказку `Usage: ...`.
 
-Невідома команда: програма пропонує схожу (`difflib`) (planned, #5).
+**Загальні**
+
+| Команда | Опис | Приклад |
+|---------|------|---------|
+| `hello` | привітання | `hello` |
+| `help` | список команд | `help` |
+| `exit`, `close` | зберегти і вийти | `exit` |
+
+**Контакти**
+
+| Команда | Опис | Приклад |
+|---------|------|---------|
+| `add <ім'я> [телефон ...]` | додати контакт | `add "Ann Lee" 0501234567` |
+| `add-phone <ім'я> <телефон>` | додати телефон | `add-phone Ann 0507654321` |
+| `edit-phone <ім'я> <старий> <новий>` | змінити телефон | `edit-phone Ann 0501234567 0509999999` |
+| `remove-phone <ім'я> <телефон>` | видалити телефон | `remove-phone Ann 0509999999` |
+| `set-email <ім'я> <email>` | задати або змінити email | `set-email Ann ann@mail.com` |
+| `set-birthday <ім'я> <DD.MM.YYYY>` | задати день народження | `set-birthday Ann 23.01.1990` |
+| `set-address <ім'я> <адреса>` | задати адресу | `set-address Ann Kyiv, Khreshchatyk 1` |
+| `clear <ім'я> email\|birthday\|address` | прибрати поле | `clear Ann email` |
+| `show <ім'я>` | показати контакт | `show Ann` |
+| `all` | усі контакти (таблиця) | `all` |
+| `find <текст>` | пошук за ім'ям, телефоном, email | `find 050` |
+| `delete <ім'я>` | видалити контакт | `delete Ann` |
+| `birthdays [днів]` | дні народження протягом N днів (типово 7) | `birthdays 30` |
+
+**Нотатки** (номер нотатки `<id>` видно у таблиці `notes`)
+
+| Команда | Опис | Приклад |
+|---------|------|---------|
+| `note-add "<заголовок>" "<текст>" [тег ...]` | додати нотатку з тегами | `note-add "Shop list" "buy milk" food home` |
+| `notes` | усі нотатки (таблиця) | `notes` |
+| `note-show <id>` | нотатка повністю | `note-show 1` |
+| `note-find <текст>` | пошук у заголовку, тексті, тегах | `note-find milk` |
+| `note-edit <id> title\|text "<нове значення>"` | змінити нотатку | `note-edit 1 text "buy bread"` |
+| `note-delete <id>` | видалити нотатку | `note-delete 1` |
+| `tag-add <id> <тег>` | додати тег | `tag-add 1 urgent` |
+| `tag-remove <id> <тег>` | прибрати тег | `tag-remove 1 urgent` |
+| `tag-find <тег>` | нотатки з тегом | `tag-find food` |
+| `notes-by-tag` | усі нотатки, відсортовані за тегами | `notes-by-tag` |
+
+Невідома команда: програма пропонує найближчу (`difflib`), напр.
+`shw` -> `Did you mean 'show'?`. Є синоніми: `list` (= `all`),
+`search` (= `find`), `remove` (= `delete`), `quit`/`bye` (= `exit`),
+`add-note`, `find-note`, `delete-note`.
 
 ### Формати полів контакту
 
@@ -65,6 +105,8 @@ python -m personal_assistant     # або: assistant
 personal_assistant/
   __main__.py     python -m personal_assistant
   cli.py          цикл команд, реєстр команд, input_error   (#5)
+  commands_contacts.py, commands_notes.py  обробники команд   (#5)
+  tables.py       вирівняні текстові таблиці                (#5)
   fields.py       Field, Name, Phone, Email, Birthday, Address (#2)
   exceptions.py   власні винятки                            (#2)
   contacts.py     Record, AddressBook                       (#3)
