@@ -135,15 +135,24 @@ class Note:
         return line
 
 
-class NoteBook(UserDict):
+class NoteBook(UserDict[int, Note]):
     """Collection of notes keyed by integer id (1, 2, 3...).
 
     Ids are never reused after a note is deleted.
     """
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._next_id = max(self.data, default=0) + 1
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        # Old pickles were saved without ``_next_id`` (unpickling skips __init__).
+        self.__dict__.update(state)
+        self.__dict__.setdefault("_next_id", max(self.data, default=0) + 1)
+
     def add_note(self, note: Note) -> int:
         """Store a note and return its new id."""
-        next_id = getattr(self, "_next_id", max(self.data, default=0) + 1)
+        next_id = self._next_id
         self.data[next_id] = note
         self._next_id = next_id + 1
         return next_id
