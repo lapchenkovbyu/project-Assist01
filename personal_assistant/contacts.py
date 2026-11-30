@@ -8,11 +8,16 @@ Birthday, Address). ``AddressBook`` is a ``UserDict`` keyed by name.
 
 from __future__ import annotations
 
+import re
 from collections import UserDict
-from datetime import date, timedelta
+from datetime import date
 from typing import Optional
 
-from personal_assistant.exceptions import DuplicateError, NotFoundError
+from personal_assistant.exceptions import (
+    DuplicateError,
+    NotFoundError,
+    ValidationError,
+)
 from personal_assistant.fields import Address, Birthday, Email, Name, Phone
 
 
@@ -43,9 +48,7 @@ class Record:
         for index, phone in enumerate(self.phones):
             if phone == old_phone:
                 if new_phone in self.phones and new_phone != phone:
-                    raise DuplicateError(
-                        f"Phone {new_phone} already exists."
-                    )
+                    raise DuplicateError(f"Phone {new_phone} already exists.")
 
                 self.phones[index] = new_phone
                 return
@@ -87,12 +90,18 @@ class Record:
         """Remove the birthday."""
         self.birthday = None
 
-    def days_to_birthday(self) -> Optional[int]:
-        """Days until the next birthday, or None if not set."""
+    def days_to_birthday(self, today: Optional[date] = None) -> Optional[int]:
+        """Days until the next birthday, or None if not set.
+
+        A birthday on February 29 is celebrated on February 28 in
+        non-leap years. ``today`` defaults to ``date.today()`` and can be
+        passed to make the result deterministic.
+        """
         if self.birthday is None:
             return None
 
-        today = date.today()
+        if today is None:
+            today = date.today()
         birthday = self.birthday.value
 
         try:
@@ -130,24 +139,45 @@ class Record:
         return result
 
 
-class AddressBook(UserDict):
+class AddressBook(UserDict[str, Record]):
     """Collection of records keyed by ``Name.value``."""
 
     def add_record(self, record: Record) -> None:
-        """Add a record; raise ``DuplicateError`` if the name exists."""
-        key = record.name.value
+        """Add a record.
 
-        if key in self.data:
+        Raises:
+            DuplicateError: a contact with the same name (ignoring case)
+                already exists.
+        """
+        key = record.name.value
+        folded = key.casefold()
+
+        if any(existing.casefold() == folded for existing in self.data):
             raise DuplicateError(f"Contact '{key}' already exists.")
 
         self.data[key] = record
 
     def find(self, query: str) -> list[Record]:
-        """Partial match on name, phone or e-mail (case-insensitive)."""
+        """Partial match on name, phone or e-mail (case-insensitive).
+
+        If the query contains digits, phones are also matched by a
+        digits-only substring (so "050-123-45-67" finds "0501234567"),
+        and again with a leading "38" removed (so "+38050" finds
+        "0501234567").
+        """
         query = str(query).strip().casefold()
 
         if not query:
             return []
+
+        digit_queries = []
+        digits = re.sub(r"\D", "", query)
+
+        if digits:
+            digit_queries.append(digits)
+
+            if digits.startswith("38") and len(digits) > 2:
+                digit_queries.append(digits[2:])
 
         result = []
 
@@ -160,6 +190,14 @@ class AddressBook(UserDict):
                 result.append(record)
                 continue
 
+            if any(
+                digit_query in phone.value
+                for digit_query in digit_queries
+                for phone in record.phones
+            ):
+                result.append(record)
+                continue
+
             if record.email is not None:
                 if query in str(record.email).casefold():
                     result.append(record)
@@ -167,43 +205,57 @@ class AddressBook(UserDict):
         return result
 
     def get_record(self, name: str) -> Record:
-        """Exact lookup by name; raise ``NotFoundError`` if missing."""
+        """Lookup by name: exact first, then case-insensitive.
+
+        Raises:
+            NotFoundError: no contact with this name.
+        """
+        name = str(name).strip()
+
         if name in self.data:
             return self.data[name]
 
-        # Case-insensitive exact search.
-        name_lower = name.strip().casefold()
+        name_folded = name.casefold()
 
         for key, record in self.data.items():
-            if key.casefold() == name_lower:
+            if key.casefold() == name_folded:
                 return record
 
         raise NotFoundError(f"Contact '{name}' not found.")
 
     def delete(self, name: str) -> None:
-        """Delete a record; raise ``NotFoundError`` if missing."""
+        """Delete a record.
+
+        Raises:
+            NotFoundError: no contact with this name.
+        """
         record = self.get_record(name)
         del self.data[record.name.value]
 
-    def upcoming_birthdays(self, days: int) -> list[Record]:
-        """Records with a birthday within the next ``days`` days."""
-        if days < 0:
-            raise ValueError("days cannot be negative.")
+    def upcoming_birthdays(
+        self, days: int, today: Optional[date] = None
+    ) -> list[Record]:
+        """Records with a birthday within the next ``days`` days.
 
-        result = []
+        Sorted by days left (soonest first). ``days=0`` means today only.
+
+        Raises:
+            ValidationError: ``days`` is not a whole number, or is negative.
+        """
+        if isinstance(days, bool) or not isinstance(days, int):
+            raise ValidationError("Days must be a whole number.")
+
+        if days < 0:
+            raise ValidationError("Days cannot be negative.")
+
+        pairs = []
 
         for record in self.data.values():
-            days_to_birthday = record.days_to_birthday()
+            left = record.days_to_birthday(today)
 
-            if days_to_birthday is not None and days_to_birthday <= days:
-                result.append(record)
+            if left is not None and left <= days:
+                pairs.append((left, record))
 
-        result.sort(
-            key=lambda record: (
-                record.days_to_birthday()
-                if record.days_to_birthday() is not None
-                else 999999
-            )
-        )
+        pairs.sort(key=lambda pair: pair[0])
 
-        return result
+        return [record for _, record in pairs]
