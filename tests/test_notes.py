@@ -357,3 +357,14 @@ def test_sorted_by_tag_untagged_last_and_deterministic():
     titles = [note.title for _, note in notebook.sorted_by_tag()]
 
     assert titles == ["apple", "zebra", "none1", "none2"]
+
+
+def test_unpickle_without_next_id_continues_ids():
+    notebook = NoteBook()
+    notebook.add_note(Note("A", "a"))
+    notebook.add_note(Note("B", "b"))
+    del notebook.__dict__["_next_id"]  # shape of a pre-fix pickle
+
+    loaded = pickle.loads(pickle.dumps(notebook))
+
+    assert loaded.add_note(Note("C", "c")) == 3

@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections import UserDict
 from datetime import date
-from typing import Optional
 
 from personal_assistant.exceptions import (
     DuplicateError,
@@ -27,9 +26,9 @@ class Record:
     def __init__(self, name: str) -> None:
         self.name: Name = Name(name)
         self.phones: list[Phone] = []
-        self.email: Optional[Email] = None
-        self.address: Optional[Address] = None
-        self.birthday: Optional[Birthday] = None
+        self.email: Email | None = None
+        self.address: Address | None = None
+        self.birthday: Birthday | None = None
 
     def add_phone(self, phone: str) -> None:
         """Validate and add a phone."""
@@ -90,7 +89,7 @@ class Record:
         """Remove the birthday."""
         self.birthday = None
 
-    def days_to_birthday(self, today: Optional[date] = None) -> Optional[int]:
+    def days_to_birthday(self, today: date | None = None) -> int | None:
         """Days until the next birthday, or None if not set.
 
         A birthday on February 29 is celebrated on February 28 in
@@ -232,9 +231,7 @@ class AddressBook(UserDict[str, Record]):
         record = self.get_record(name)
         del self.data[record.name.value]
 
-    def upcoming_birthdays(
-        self, days: int, today: Optional[date] = None
-    ) -> list[Record]:
+    def upcoming_birthdays(self, days: int, today: date | None = None) -> list[Record]:
         """Records with a birthday within the next ``days`` days.
 
         Sorted by days left (soonest first). ``days=0`` means today only.

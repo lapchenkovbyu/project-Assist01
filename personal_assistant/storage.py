@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import pickle
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -57,9 +58,15 @@ def _load(filename: str, factory: Callable[[], Any], expected: type) -> Any:
 def _quarantine(path: Path) -> None:
     """Keep a broken file as ``*.corrupt`` so data is not silently lost."""
     try:
-        os.replace(path, path.with_suffix(path.suffix + ".corrupt"))
+        quarantined = path.with_suffix(path.suffix + ".corrupt")
+        os.replace(path, quarantined)
     except OSError:
-        pass
+        return
+    print(
+        f"Warning: {path.name} was corrupt and reset to empty "
+        f"(saved as {quarantined.name}).",
+        file=sys.stderr,
+    )
 
 
 def save_address_book(book: AddressBook) -> None:

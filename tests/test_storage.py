@@ -38,3 +38,11 @@ def test_data_dir_created(tmp_path, monkeypatch):
     monkeypatch.setenv("PERSONAL_ASSISTANT_HOME", str(target))
     assert storage.get_data_dir() == target
     assert target.is_dir()
+
+
+def test_corrupt_file_warns_and_loads_empty(data_dir, capsys):
+    (data_dir / storage.NOTES_FILE).write_bytes(b"not a pickle")
+    assert storage.load_notes() == {}
+    err = capsys.readouterr().err
+    assert f"Warning: {storage.NOTES_FILE} was corrupt and reset to empty" in err
+    assert f"saved as {storage.NOTES_FILE}.corrupt" in err

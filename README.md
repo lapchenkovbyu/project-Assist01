@@ -30,6 +30,8 @@ pip install -e ".[dev]"
 python -m personal_assistant     # або: assistant
 ```
 
+Замість `pip install -e ".[dev]"` можна встановити dev-інструменти так: `pip install -r requirements.txt`.
+
 ## Використання
 
 Меню з командами показується один раз при старті. Далі працює цикл
